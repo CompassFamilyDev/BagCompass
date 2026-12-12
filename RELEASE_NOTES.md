@@ -1,0 +1,11 @@
+# BagCompass 1.3
+
+English
+- Fixed: "BagCompass has been blocked from an action only available to the Blizzard UI" (UseContainerItem) when right-clicking usable items after visiting the bank. BagCompass no longer touches the Blizzard bank panel; at the bank it handles right-click depositing itself (into the selected bank side), away from the bank Blizzard handles right-click as usual
+- Fixed: the "New" category no longer stays collapsed. It can still be collapsed with a click, but opens up again for the next new items once the bags are closed
+- Note: while the bank is open, Shift/Ctrl + right-click on bag items does nothing; left-click and drag & drop work as usual
+
+Deutsch
+- Behoben: „BagCompass hat versucht, die geschützte Funktion UseContainerItem() aufzurufen“ beim Rechtsklick auf benutzbare Gegenstände nach einem Bankbesuch. BagCompass verändert das Blizzard-Bank-Panel nicht mehr; an der Bank lagert BagCompass per Rechtsklick selbst ein (in die gewählte Bankseite), fern der Bank übernimmt Blizzard den Rechtsklick wie gewohnt
+- Behoben: Die Kategorie „Neu“ bleibt nicht mehr dauerhaft zugeklappt. Per Klick lässt sie sich weiterhin zuklappen, nach dem Schließen der Taschen ist sie bei den nächsten neuen Gegenständen aber wieder offen
+- Hinweis: Solange die Bank offen ist, haben Shift-/Strg-Rechtsklick auf Taschen-Gegenstände keine Funktion; Linksklick sowie Ziehen und Ablegen funktionieren normal

@@ -1,0 +1,55 @@
+## Interface: 120105, 120107
+## Title: BagCompass
+## Notes: Smart bags: Baganator-style categories split by expansion, custom categories, one-big-bag mode, bank & warband bank, all characters, styles for Blizzard, ElvUI and EllesmereUI.
+## Notes-deDE: Smarte Taschen: Kategorien wie Baganator, getrennt nach Erweiterung, eigene Kategorien, große Einzeltasche, Bank & Kriegsmeutenbank, alle Charaktere, Stile für Blizzard, ElvUI und EllesmereUI.
+## Author: streamontobi
+## Version: @project-version@
+## X-Copyright: Copyright (c) 2026 streamontobi. All Rights Reserved.
+## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1846770
+## X-Website: https://www.curseforge.com/wow/addons/bagcompass
+## Category: Inventory
+## Category-deDE: Inventar
+## Notes-frFR: Sacs intelligents : catégories séparées par extension, catégories personnalisées, un grand sac, banque et banque de bataillon, tous les personnages, styles Blizzard, ElvUI et EllesmereUI.
+## Notes-esES: Bolsas inteligentes: categorías separadas por expansión, categorías propias, una gran bolsa, banco y banco de la banda guerrera, todos los personajes, estilos para Blizzard, ElvUI y EllesmereUI.
+## Notes-esMX: Bolsas inteligentes: categorías separadas por expansión, categorías propias, una gran bolsa, banco y banco de la banda guerrera, todos los personajes, estilos para Blizzard, ElvUI y EllesmereUI.
+## Notes-itIT: Borse intelligenti: categorie divise per espansione, categorie personalizzate, una grande borsa, banca e banca della Brigata, tutti i personaggi, stili per Blizzard, ElvUI ed EllesmereUI.
+## Notes-ptBR: Bolsas inteligentes: categorias separadas por expansão, categorias próprias, uma bolsa grande, banco e banco do Bando de Guerra, todos os personagens, estilos para Blizzard, ElvUI e EllesmereUI.
+## Notes-ruRU: Умные сумки: категории с разделением по дополнениям, свои категории, одна большая сумка, банк и банк отряда, все персонажи, стили для Blizzard, ElvUI и EllesmereUI.
+## Notes-koKR: 똑똑한 가방: 확장팩별로 나뉜 분류, 사용자 분류, 큰 가방 하나, 은행 및 전투부대 은행, 모든 캐릭터, 블리자드·ElvUI·EllesmereUI 스타일.
+## Notes-zhCN: 智能背包：按资料片区分的分类、自定义分类、一个大背包、银行和战团银行、所有角色，支持暴雪、ElvUI 和 EllesmereUI 风格。
+## Notes-zhTW: 智慧背包：依資料片區分的分類、自訂分類、一個大背包、銀行與戰隊銀行、所有角色，支援暴雪、ElvUI 與 EllesmereUI 風格。
+## Category-frFR: Inventaire
+## Category-esES: Inventario
+## Category-esMX: Inventario
+## Category-itIT: Inventario
+## Category-ptBR: Inventário
+## Category-ruRU: Предметы
+## Category-koKR: 소지품
+## Category-zhCN: 物品栏
+## Category-zhTW: 物品欄
+## IconTexture: Interface\AddOns\BagCompass\Media\icon
+## OptionalDeps: ElvUI, EllesmereUI, MetaCompass
+## SavedVariables: BagCompassDB
+## AddonCompartmentFunc: BagCompass_OnAddonCompartmentClick
+
+Locales\enUS.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\itIT.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\koKR.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Core.lua
+API.lua
+Data.lua
+Categories.lua
+Items.lua
+Skins.lua
+View.lua
+Features.lua
+Settings.lua
+Broker.lua
