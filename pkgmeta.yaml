@@ -8,7 +8,6 @@ ignore:
   - tools
   - .github
   - README.md
-  - UNRELEASED.md
   - VERSION
   - CHANGELOG.md
   - pkgmeta.yaml
