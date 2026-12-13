@@ -1,3 +1,3 @@
-# BagCompass 1.4
+# BagCompass 1.5
 
-- Updated for the current WoW patch / Für den aktuellen WoW-Patch aktualisiert
+- Small improvements and fixes / Kleine Verbesserungen und Fehlerbehebungen
