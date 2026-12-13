@@ -1,5 +1,9 @@
 # BagCompass
 
+## 1.4 (2026-12-13)
+
+- Updated for the current WoW patch / Für den aktuellen WoW-Patch aktualisiert
+
 ## 1.3 (2026-12-12)
 
 English
