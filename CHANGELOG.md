@@ -1,5 +1,9 @@
 # BagCompass
 
+## 1.6 (2026-12-16)
+
+- Right-click an expansion label sells 6 items, Shift sells all / Rechtsklick auf das Erweiterungs-Label verkauft 6 Gegenstände, Shift alles
+
 ## 1.5 (2026-12-13)
 
 - Small improvements and fixes / Kleine Verbesserungen und Fehlerbehebungen
