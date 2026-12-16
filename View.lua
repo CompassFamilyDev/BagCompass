@@ -626,10 +626,19 @@ function View:GetExpLabel(i)
 	e.line:SetPoint("BOTTOMLEFT", 0, 1)
 	e.line:SetPoint("BOTTOMRIGHT", 0, 1)
 	e:EnableMouse(true)
+	e.BCView = self
+	e:SetScript("OnMouseUp", function(lab, mouse)
+		if mouse == "RightButton" and lab:IsMouseOver() and lab.BCGroup then
+			local action = ns.LabelAction(lab.BCView)
+			if action then ns.RunLabelAction(action, lab.BCGroup.entries, IsShiftKeyDown()) end
+		end
+	end)
 	e:SetScript("OnEnter", function(self)
 		if not self.expac then return end
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(ns.ExpacName(self.expac >= 0 and self.expac or nil))
+		local action = ns.LabelAction(self.BCView)
+		if action then GameTooltip:AddLine(L["HINT_LABEL_" .. action], 1, 0.82, 0.2, true) end
 		GameTooltip:Show()
 	end)
 	e:SetScript("OnLeave", GameTooltip_Hide)
@@ -891,7 +900,8 @@ local function Measure(sec, cols, CELL, collapsed)
 		elseif x + 1 + gw <= maxPx then
 			gx = x + 1   -- eng nachrücken statt neue Zeile (nie über die Breite hinaus)
 		else
-			y = y + rowH + SUB_GAP_Y
+			-- +5: das Label soll näher an seinen eigenen Icons stehen als am Icon der Gruppe darüber
+			y = y + rowH + SUB_GAP_Y + 5
 			rowH, gx = 0, 0
 		end
 		g.x, g.y, g.w = gx, y, gw
@@ -1081,6 +1091,7 @@ function View:Layout()
 						ei = ei + 1
 						local lab = self:GetExpLabel(ei)
 						lab.expac = g.expac
+						lab.BCGroup = g
 						lab:ClearAllPoints()
 						lab:SetPoint("TOPLEFT", self.content, "TOPLEFT", gx, -gy)
 						lab:SetWidth(g.w)

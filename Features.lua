@@ -32,6 +32,107 @@ function ns.SellJunk()
 	Step()
 end
 
+---------------------------------------------------------------------------
+-- Rechtsklick auf ein Erweiterungs-Label: 6 Items verschieben, Shift = alles
+--   Taschen @ Händler      -> verkaufen
+--   Taschen @ Bank/Kriegsmeute -> in die gewählte Bankseite einlagern
+--   Taschen @ Gildenbank   -> ins aktuelle Gildenbank-Fach einlegen
+--   Bank/Kriegsmeute-Ansicht -> in die Taschen holen
+--   Gildenbank-Ansicht     -> in die Taschen holen
+---------------------------------------------------------------------------
+local BATCH = 6
+local busy = false
+
+function ns.LabelAction(view)
+	if not view or busy or InCombatLockdown() then return nil end
+	local kind = view.kind
+	if kind == "bags" then
+		if not view.live then return nil end
+		if ns.merchantOpen then return "sell" end
+		if ns.bankOpen and ns.bank and ns.bank.frame and ns.bank.frame:IsShown() then return "bank_in" end
+		if ns.guildBankOpen then return "guild_in" end
+	elseif kind == "bank" then
+		if view.live and ns.bankOpen then return "bank_out" end
+	elseif kind == "guild" then
+		if ns.guildBankOpen and (view.charKey == nil or view.charKey == ns.MyGuildKey()) then return "guild_out" end
+	end
+	return nil
+end
+
+local function LiveInfo(e)
+	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+	if not info or info.itemID ~= e.itemID or info.isLocked then return nil end
+	return info
+end
+
+-- Prüfung je Aktion; gibt true zurück, wenn das Item jetzt bewegt werden darf
+local CHECK = {
+	sell = function(e)
+		if e.noValue or e.inSet then return false end
+		if ns.db.favorites and ns.db.favorites[e.itemID] then return false end
+		local info = LiveInfo(e)
+		return info and not info.hasNoValue
+	end,
+	bank_in = function(e) return LiveInfo(e) ~= nil end,
+	bank_out = function(e) return LiveInfo(e) ~= nil end,
+	guild_in = function(e) return not e.isBound and LiveInfo(e) ~= nil end,
+	guild_out = function(e) return true end,
+}
+
+local DO = {
+	sell = function(e) C_Container.UseContainerItem(e.bag, e.slot) end,
+	bank_in = function(e) C_Container.UseContainerItem(e.bag, e.slot, nil, ns.bank:BankType()) end,
+	bank_out = function(e) C_Container.UseContainerItem(e.bag, e.slot) end,
+	guild_in = function(e) C_Container.UseContainerItem(e.bag, e.slot) end,
+	guild_out = function(e)
+		local tab = e.bag - ns.GUILD_BAG_BASE
+		if tab >= 1 then AutoStoreGuildBankItem(tab, e.slot) end
+	end,
+}
+
+-- erlaubt, solange die Aktion zu dem Zeitpunkt noch gilt (Händler/Bank wurde nicht geschlossen)
+local STILL = {
+	sell = function() return ns.merchantOpen end,
+	bank_in = function() return ns.bankOpen and ns.bank end,
+	bank_out = function() return ns.bankOpen end,
+	guild_in = function() return ns.guildBankOpen end,
+	guild_out = function() return ns.guildBankOpen end,
+}
+
+function ns.RunLabelAction(action, entries, all)
+	if busy or InCombatLockdown() or not STILL[action]() then return end
+	local check, run = CHECK[action], DO[action]
+	local todo = {}
+	for _, e in ipairs(entries or {}) do
+		if not e.empty and e.itemID and e.bag ~= nil and e.slot ~= nil and check(e) then todo[#todo + 1] = e end
+	end
+	if #todo == 0 then
+		UIErrorsFrame:AddMessage(action == "sell" and L.MSG_NOTHING_TO_SELL or L.MSG_NOTHING_TO_MOVE, 1.0, 0.1, 0.1, 1.0)
+		return
+	end
+	local i = 1
+	local function Step()
+		if not STILL[action]() or InCombatLockdown() then busy = false return end
+		local n = 0
+		while todo[i] and n < BATCH do
+			local e = todo[i]
+			i = i + 1
+			if check(e) then
+				run(e)
+				n = n + 1
+			end
+		end
+		if all and todo[i] then
+			C_Timer.After(0.4, Step)   -- nächstes Paket, damit der Server nicht drosselt
+		else
+			busy = false
+			C_Timer.After(0.3, ns.UpdateFooter)
+		end
+	end
+	busy = true
+	Step()
+end
+
 local function AutoRepair()
 	if not CanMerchantRepair() then return end
 	local cost, canRepair = GetRepairAllCost()
