@@ -2,10 +2,10 @@
 ## Title: BagCompass
 ## Notes: Smart bags: Baganator-style categories split by expansion, custom categories, one-big-bag mode, bank & warband bank, all characters, styles for Blizzard, ElvUI and EllesmereUI.
 ## Notes-deDE: Smarte Taschen: Kategorien wie Baganator, getrennt nach Erweiterung, eigene Kategorien, große Einzeltasche, Bank & Kriegsmeutenbank, alle Charaktere, Stile für Blizzard, ElvUI und EllesmereUI.
-## Author: streamontobi
+## Author: CompassFamilyDev
 ## Category: CompassFamily
 ## Version: @project-version@
-## X-Copyright: Copyright (c) 2026 streamontobi. All Rights Reserved.
+## X-Copyright: Copyright (c) 2026 CompassFamilyDev. All Rights Reserved.
 ## X-License: All Rights Reserved
 ## X-Curse-Project-ID: 1846770
 ## X-Website: https://www.curseforge.com/wow/addons/bagcompass
