@@ -40,8 +40,8 @@ end
 --   Bank/Kriegsmeute-Ansicht -> in die Taschen holen
 --   Gildenbank-Ansicht     -> in die Taschen holen
 ---------------------------------------------------------------------------
-local BATCH = 6
-local busy = false
+local BATCH = 6          -- Händler
+local busy, busyAt = false, 0
 
 function ns.LabelAction(view)
 	if not view or busy or InCombatLockdown() then return nil end
@@ -65,18 +65,57 @@ local function LiveInfo(e)
 	return info
 end
 
--- Prüfung je Aktion; gibt true zurück, wenn das Item jetzt bewegt werden darf
+-- Prüfung je Aktion: true = darf jetzt bewegt werden; false, "grund" = geht grundsätzlich nicht
+-- (wird gesammelt und einmal als rote Meldung angezeigt, wie bei Baganator)
+local function WarbandAllows(e)
+	if ns.bank:BankType() ~= ns.BANKTYPE_ACCOUNT then return true end
+	if not (C_Bank and C_Bank.IsItemAllowedInBankType) then return not e.isBound end
+	local loc = ItemLocation:CreateFromBagAndSlot(e.bag, e.slot)
+	if not C_Item.DoesItemExist(loc) then return true end
+	return C_Bank.IsItemAllowedInBankType(ns.BANKTYPE_ACCOUNT, loc) and true or false
+end
+
+local function GuildAllows(e)
+	if e.isBound then return false end
+	if C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(e.link or e.itemID) then return false end
+	return true
+end
+
+-- Für die Anzeige in den Taschen: darf dieses Item in das aktuell offene Ziel? (true = NEIN)
+function ns.ItemBlockedByTarget(it)
+	if not it.bag or not it.itemID or ns.merchantOpen then return false end
+	if ns.IS_BANK_BAG[it.bag] or ns.IS_WARBAND_BAG[it.bag] then return false end   -- nur Taschen-Items
+	if not C_Item.IsItemDataCachedByID(it.itemID) then return false end
+	if ns.bankOpen and ns.bank and ns.bank.frame and ns.bank.frame:IsShown() then
+		return not WarbandAllows(it)
+	elseif ns.guildBankOpen then
+		return not GuildAllows(it)
+	end
+	return false
+end
+
 local CHECK = {
 	sell = function(e)
 		if e.noValue or e.inSet then return false end
 		if ns.db.favorites and ns.db.favorites[e.itemID] then return false end
 		local info = LiveInfo(e)
-		return info and not info.hasNoValue
+		return info ~= nil and not info.hasNoValue
 	end,
-	bank_in = function(e) return LiveInfo(e) ~= nil end,
+	bank_in = function(e)
+		if not WarbandAllows(e) then return false, "warband" end
+		return LiveInfo(e) ~= nil
+	end,
 	bank_out = function(e) return LiveInfo(e) ~= nil end,
-	guild_in = function(e) return not e.isBound and LiveInfo(e) ~= nil end,
+	guild_in = function(e)
+		if not GuildAllows(e) then return false, "guild" end
+		return LiveInfo(e) ~= nil
+	end,
 	guild_out = function(e) return true end,
+}
+
+local REASON_TEXT = {
+	warband = function() return ERR_NO_SOULBOUND_ITEM_IN_ACCOUNT_BANK end,
+	guild = function() return ERR_GUILD_BANK_BOUND_ITEM end,
 }
 
 local DO = {
@@ -99,37 +138,124 @@ local STILL = {
 	guild_out = function() return ns.guildBankOpen end,
 }
 
+
 function ns.RunLabelAction(action, entries, all)
+	if busy and GetTime() - busyAt > 15 then busy = false end   -- Sicherung: nie dauerhaft hängen
 	if busy or InCombatLockdown() or not STILL[action]() then return end
 	local check, run = CHECK[action], DO[action]
-	local todo = {}
+	local todo, blocked = {}, nil
+	-- "gleiche Items zusammenfassen": ein Eintrag steht für mehrere Fächer -> jedes Fach einzeln bewegen
+	local slots = {}
 	for _, e in ipairs(entries or {}) do
-		if not e.empty and e.itemID and e.bag ~= nil and e.slot ~= nil and check(e) then todo[#todo + 1] = e end
+		if not e.empty and e.itemID then
+			if e.group then
+				for _, g in ipairs(e.group) do
+					slots[#slots + 1] = { bag = g.bag, slot = g.slot, itemID = e.itemID, link = e.link, isBound = e.isBound,
+						noValue = e.noValue, inSet = e.inSet, locked = nil }
+				end
+			elseif e.bag ~= nil and e.slot ~= nil then
+				slots[#slots + 1] = e
+			end
+		end
 	end
+	for _, e in ipairs(slots) do
+		local ok, why = check(e)
+		if ok then todo[#todo + 1] = e elseif why then blocked = why end
+	end
+	-- Items, die dort nie hinein dürfen (seelengebunden / gildenbank-ungeeignet): einmal melden
+	if blocked then UIErrorsFrame:AddMessage(REASON_TEXT[blocked](), 1.0, 0.1, 0.1, 1.0) end
 	if #todo == 0 then
-		UIErrorsFrame:AddMessage(action == "sell" and L.MSG_NOTHING_TO_SELL or L.MSG_NOTHING_TO_MOVE, 1.0, 0.1, 0.1, 1.0)
+		if not blocked then
+			UIErrorsFrame:AddMessage(action == "sell" and L.MSG_NOTHING_TO_SELL or L.MSG_NOTHING_TO_MOVE, 1.0, 0.1, 0.1, 1.0)
+		end
 		return
 	end
-	local i = 1
-	local function Step()
-		if not STILL[action]() or InCombatLockdown() then busy = false return end
+	-- Verkauf: Pakete à 6. Bank/Gildenbank: ein Item nach dem anderen, bis das Spiel es erledigt
+	-- hat – so sieht man live, was in die Tasche wandert, und es gibt keinen "internen Taschenfehler"
+	local single = action ~= "sell"
+	local per = single and 1 or BATCH
+	local i, rounds, retry = 1, 0, {}
+	local sent, waits = {}, 0
+	local total, limit = 0, all and math.huge or BATCH   -- Rechtsklick = 6 Stück, Shift = alles
+	local function Info(e)
+		local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+		if info and info.itemID == e.itemID then return info end
+	end
+	local function Locked(e)
+		local info = Info(e)
+		return info and info.isLocked
+	end
+	-- true = es geht weiter (nächstes Item/Paket), false = fertig/abgebrochen
+	local function Batch()
+		if not STILL[action]() or InCombatLockdown() then return false end
+		-- erst weiter, wenn das letzte Item vom Spiel verarbeitet ist (entsperrt und verändert)
+		if #sent > 0 and waits < 150 then
+			for _, sn in ipairs(sent) do
+				local info = Info(sn.e)
+				local changed = not info or (info.stackCount or 1) ~= sn.count
+				if single and not changed and GetTime() - sn.t > 4 then changed = true end
+				if changed and not sn.drawn then sn.drawn = true ns.RequestUpdate(true) end   -- sofort anzeigen
+				if (info and info.isLocked) or (single and not changed) then
+					waits = waits + 1
+					return true, 0.03
+				end
+			end
+		end
+		waits = 0
+		if #sent > 0 then ns.RequestUpdate(true) end   -- Taschen + Bank sofort neu zeichnen: live sichtbar
+		wipe(sent)
 		local n = 0
-		while todo[i] and n < BATCH do
+		while todo[i] and n < per and total < limit do
 			local e = todo[i]
 			i = i + 1
 			if check(e) then
+				local info = Info(e)
 				run(e)
+				sent[#sent + 1] = { e = e, count = info and (info.stackCount or 1) or 1, t = GetTime() }
 				n = n + 1
+				total = total + 1
+			elseif action ~= "guild_out" and Locked(e) then
+				retry[#retry + 1] = e   -- gerade vom Spiel gesperrt (wird verschoben/gestapelt): später nochmal
 			end
 		end
-		if all and todo[i] then
-			C_Timer.After(0.4, Step)   -- nächstes Paket, damit der Server nicht drosselt
+		local canMore = total < limit
+		if not todo[i] and #retry > 0 and canMore and rounds < 25 then
+			rounds = rounds + 1
+			todo, i, retry = retry, 1, {}
+			return true
+		end
+		if canMore and todo[i] then return true end
+		-- Nachprüfung: liegt noch etwas Verschiebbares am Ursprung (z.B. beim Zugriff gesperrt gewesen)? -> nochmal
+		if canMore and #sent == 0 and rounds < 25 then
+			local again = {}
+			for _, e in ipairs(slots) do
+				if Info(e) and not Locked(e) and check(e) then again[#again + 1] = e end
+			end
+			if #again > 0 then
+				rounds = rounds + 1
+				todo, i = again, 1
+				return true
+			end
+		end
+		return single and #sent > 0 and action ~= "guild_out"   -- noch auf das letzte Item warten
+	end
+	local function Step()
+		busyAt = GetTime()
+		local ok, more, delay = pcall(Batch)
+		if not ok then
+			busy = false
+			Print("Error: " .. tostring(more))
+			return
+		end
+		if more then
+			C_Timer.After(delay or (action == "guild_out" and 0.4 or 0.03), Step)
 		else
 			busy = false
 			C_Timer.After(0.3, ns.UpdateFooter)
+			ns.RequestUpdate(true)
 		end
 	end
-	busy = true
+	busy, busyAt = true, GetTime()
 	Step()
 end
 
@@ -520,20 +646,23 @@ end
 local hidden = CreateFrame("Frame")
 hidden:Hide()
 
+-- Blizzard-Bank: NICHT ausblenden, umhängen oder Skripte entfernen. Jeder solche Eingriff
+-- macht BankFrame:IsShown() / :GetActiveBankType() "verseucht" – Blizzards Rechtsklick-Code
+-- liest beides bei JEDEM Item-Rechtsklick, danach ist UseContainerItem geblockt
+-- (ADDON_ACTION_BLOCKED). Stattdessen läuft die Blizzard-Bank normal mit und ist nur
+-- unsichtbar und unklickbar (genau wie die Gildenbank unten).
+local bankVanished = false
+local function VanishFrame(frame)
+	frame:SetAlpha(0)
+	frame:SetScale(0.001)
+	frame:EnableMouse(false)
+end
+
 local function HideBlizzardBank()
-	if not BankFrame then return end
-	BankFrame:SetScript("OnHide", nil)
-	BankFrame:SetScript("OnEvent", nil)
-	BankFrame:SetScript("OnShow", nil)
-	BankFrame:Hide()
-	BankFrame:SetParent(hidden)
-	local panel = BankFrame.BankPanel
-	if panel and panel.MoneyDisplay then
-		panel.MoneyDisplay:UnregisterAllEvents()
-		panel.MoneyDisplay:SetScript("OnEvent", nil)
-		panel.MoneyDisplay:SetScript("OnShow", nil)
-		panel.MoneyDisplay:SetScript("OnHide", nil)
-	end
+	if not BankFrame or bankVanished then return end
+	bankVanished = true
+	BankFrame:HookScript("OnShow", VanishFrame)
+	if BankFrame:IsShown() then VanishFrame(BankFrame) end
 end
 
 function ns.HookBlizzard()
@@ -586,14 +715,17 @@ ns.On("BANKFRAME_OPENED", function()
 	ns.bank:Open(ns.charKey, src == "warband" and "warband" or "bank")
 	ns.bank:SyncBankPanel()
 	ns.bags:Show()
+	ns.bags:RequestUpdate(true)
 end)
 ns.On("BC_GUILDBANK_OPENED", function()
 	if not ns.s.replaceGuild then return end
 	local key = ns.MyGuildKey()
 	if key then ns.guild.tabFilter = nil; ns.guild:Open(key) end
 	ns.bags:Show()
+	ns.bags:RequestUpdate(true)
 end)
 ns.On("BC_GUILDBANK_CLOSED", function()
+	C_Timer.After(0, function() ns.bags:RequestUpdate(true) end)
 	if ns.guild.frame:IsShown() and ns.guild.charKey == ns.MyGuildKey() then
 		ns.guildClosing = true
 		ns.guild:Hide()
@@ -601,26 +733,13 @@ ns.On("BC_GUILDBANK_CLOSED", function()
 	end
 end)
 
--- Die versteckte Blizzard-Bank muss nach dem Schließen auch wirklich "zu" sein:
--- Blizzards Rechtsklick-Code fragt BankFrame:IsShown() und liest sonst den (von uns
--- gesetzten) Banktyp – das macht später jede geschützte Item-Benutzung kaputt
--- (ADDON_ACTION_FORBIDDEN bei UseContainerItem).
-local function CloseHiddenBank()
-	if ns.s.replaceBank and BankFrame and BankFrame:IsShown() then BankFrame:Hide() end
-end
-
 ns.On("BANKFRAME_CLOSED", function()
-	CloseHiddenBank()
+	C_Timer.After(0, function() ns.bags:RequestUpdate(true) end)
 	C_Timer.After(0, function() if ns.SyncBagClicks then ns.SyncBagClicks() end end)
 	if ns.bank.frame:IsShown() and (ns.bank.charKey == ns.charKey or ns.bank.source == "warband") then
 		ns.bank:Hide()
 	end
 end)
-local BANKER = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
-ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(t)
-	if BANKER and t == BANKER then CloseHiddenBank() end
-end)
-ns.On("PLAYER_ENTERING_WORLD", CloseHiddenBank)
 
 ---------------------------------------------------------------------------
 -- Slash-Befehle

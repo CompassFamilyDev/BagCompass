@@ -250,7 +250,10 @@ local function UpdateItemButton(b, it, searchFn)
 	SetItemButtonQuality(b, it.quality, it.link, false, it.isBound)
 	ns.SkinCall("Quality", b, it.quality)
 	local grey = ns.s.greyJunk and it.quality == 0
-	SetItemButtonDesaturated(b, it.locked or grey)
+	-- Bank/Gildenbank offen: Items, die dort nicht hineindürfen, abdunkeln (wie bei Baganator)
+	local blocked = it.live and ns.ItemBlockedByTarget and ns.ItemBlockedByTarget(it)
+	b.BCBlocked = blocked and true or nil
+	SetItemButtonDesaturated(b, it.locked or grey or blocked)
 	if it.live then
 		if b.UpdateQuestItem then b:UpdateQuestItem(it.isQuest, it.questID, it.questActive) end
 		if b.UpdateNewItem then b:UpdateNewItem(it.quality) end
@@ -259,7 +262,7 @@ local function UpdateItemButton(b, it, searchFn)
 	end
 	ApplyCorners(b, it)
 	b.BCFree:Hide()
-	if searchFn and not searchFn(it) then b:SetAlpha(0.2) else b:SetAlpha(1) end
+	if searchFn and not searchFn(it) then b:SetAlpha(0.2) elseif blocked then b:SetAlpha(0.4) else b:SetAlpha(1) end
 	b:Show()
 end
 
@@ -1174,7 +1177,7 @@ function View:RefreshInPlace()
 					end
 					it.count, it.locked = count, info.isLocked
 					ApplyCorners(b, it)
-					SetItemButtonDesaturated(b, it.locked)
+					SetItemButtonDesaturated(b, it.locked or b.BCBlocked)
 				end
 			end
 		end
@@ -1212,7 +1215,7 @@ function View:ApplySearch()
 	local fn = self.searchFn
 	local function Apply(b)
 		if b:IsShown() and b.BCItem then
-			b:SetAlpha((not fn or fn(b.BCItem)) and 1 or 0.2)
+			b:SetAlpha((fn and not fn(b.BCItem)) and 0.2 or (b.BCBlocked and 0.4 or 1))
 		end
 	end
 	for _, list in pairs(self.live_buttons) do
@@ -1225,7 +1228,7 @@ function View:UpdateLock(bag, slot)
 	local b = self.live_buttons[bag] and self.live_buttons[bag][slot]
 	if not b or not b:IsShown() then return end
 	local info = C_Container.GetContainerItemInfo(bag, slot)
-	SetItemButtonDesaturated(b, info and info.isLocked)
+	SetItemButtonDesaturated(b, (info and info.isLocked) or b.BCBlocked)
 end
 
 function View:UpdateCooldowns()
@@ -2084,6 +2087,7 @@ function View:SetSource(source)
 	self.tabFilter = nil
 	self:SyncBankPanel()
 	self:RequestUpdate(true)
+	if self.kind == "bank" and ns.bags then ns.bags:RequestUpdate(true) end   -- Abdunkeln der Taschen-Items je Bankseite
 end
 
 function View:Open(charKey, source)
