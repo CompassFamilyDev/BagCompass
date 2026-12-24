@@ -34,4 +34,4 @@ jobs:
           git add -A
           git commit -m "Updated for the current WoW patch || Für den aktuellen WoW-Patch aktualisiert"
           git push
-          gh workflow run release.yml -f bump=patch
+          gh workflow run release.yml -f bump=patch -f curseforge=true
