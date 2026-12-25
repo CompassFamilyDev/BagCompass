@@ -429,6 +429,12 @@ local function WarbandUsable()
 	return true
 end
 
+local function CanMoveWarbandMoney(fn)
+	if not (C_Bank and C_Bank[fn]) then return false end
+	local ok, can = pcall(C_Bank[fn], ns.BANKTYPE_ACCOUNT)
+	return ok and can and true or false
+end
+
 function View:IsLive()
 	if self.kind == "guild" then return false end   -- Gilde: immer aus den (live mitgeschriebenen) Daten
 	if self.kind == "bags" then return self.charKey == ns.charKey end
@@ -1136,12 +1142,27 @@ function View:Layout()
 	-- Fenster auf die tatsächlich genutzte Breite (große Tasche: volle Spaltenbreite)
 	local usedW = isCat and maxRight or max(maxW, maxRight)
 	if usedW <= 0 then usedW = maxW end
-	for i2 = 1, si do self.secHeaders[i2]:SetWidth(max(usedW, MIN_WIDTH - skin.pad * 2)) end
-	local width = max(usedW + skin.pad * 2, MIN_WIDTH)
+	local minWidth = MIN_WIDTH
+	if self.kind == "bank" then
+		self:UpdateChrome()   -- erst Beschriftungen setzen, dann messen
+		minWidth = max(minWidth, self:FooterWidth())
+	end
+	for i2 = 1, si do self.secHeaders[i2]:SetWidth(max(usedW, minWidth - skin.pad * 2)) end
+	local width = max(usedW + skin.pad * 2, minWidth)
 	self.content:SetSize(width - skin.pad * 2, contentH)
 	frame:SetSize(width, contentH + barH + skin.top + skin.bottom + 4)
 	if self.kind == "guild" then self:UpdateGuildMode() end
 	self:UpdateChrome()
+end
+
+-- Breite, die die Bank-Fußzeile braucht, damit sich nichts überlappt
+function View:FooterWidth()
+	local f, skin = self.frame, ns.skin
+	local w = skin.pad * 2 + 14 + f.money:GetStringWidth() + f.tabChar:GetWidth()
+	if ns.HAS_WARBAND then w = w + 4 + f.tabWarband:GetWidth() end
+	if self.live then w = w + 10 + f.deposit:GetWidth() end
+	if self.live and self.source == "warband" then w = w + 8 + f.wDeposit:GetWidth() + 4 + f.wWithdraw:GetWidth() end
+	return w + 12
 end
 
 function View:MissingText()
@@ -1319,6 +1340,13 @@ function View:UpdateChrome()
 			f.deposit:SetText(label)
 			f.deposit:SetWidth(f.deposit:GetTextWidth() + 20)
 		end
+		local gold = self.live and self.source == "warband"
+		f.wDeposit:SetShown(gold and StaticPopupDialogs["BANK_MONEY_DEPOSIT"] ~= nil)
+		f.wWithdraw:SetShown(gold and StaticPopupDialogs["BANK_MONEY_WITHDRAW"] ~= nil)
+		if gold then
+			f.wDeposit:SetEnabled(CanMoveWarbandMoney("CanDepositMoney"))
+			f.wWithdraw:SetEnabled(CanMoveWarbandMoney("CanWithdrawMoney"))
+		end
 	end
 end
 
@@ -1389,6 +1417,16 @@ local function SmallButton(parent, text, onClick)
 	b:SetScript("OnClick", onClick)
 	ns.SkinCall("Button", b)
 	return b
+end
+
+-- Gold ein-/auszahlen (Kriegsmeutenbank). Zweiter Klick schließt das Fenster wieder.
+local function WarbandMoneyPopup(which, other)
+	StaticPopup_Hide(other)
+	if StaticPopup_Visible(which) then
+		StaticPopup_Hide(which)
+	else
+		StaticPopup_Show(which, nil, nil, { bankType = ns.BANKTYPE_ACCOUNT })
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -1777,6 +1815,11 @@ function View:Build()
 		end)
 		f.deposit:SetPoint("LEFT", ns.HAS_WARBAND and f.tabWarband or f.tabChar, "RIGHT", 10, 0)
 		slots:SetPoint("RIGHT", self.bar, "RIGHT", 0, 0)  -- Bank: freie Plätze rechts in der Fächerleiste
+		-- Gold der Kriegsmeutenbank: links neben dem Kontostand, Blizzards eigene Eingabefenster
+		f.wWithdraw = SmallButton(f, L.BTN_GWITHDRAW, function() WarbandMoneyPopup("BANK_MONEY_WITHDRAW", "BANK_MONEY_DEPOSIT") end)
+		f.wWithdraw:SetPoint("RIGHT", money, "LEFT", -8, 0)
+		f.wDeposit = SmallButton(f, L.BTN_GDEPOSIT, function() WarbandMoneyPopup("BANK_MONEY_DEPOSIT", "BANK_MONEY_WITHDRAW") end)
+		f.wDeposit:SetPoint("RIGHT", f.wWithdraw, "LEFT", -4, 0)
 	else
 		slots:SetPoint("BOTTOMLEFT", pad, (skin.bottom - 10) / 2)
 		local sell = SmallButton(f, L.BTN_SELL, function() ns.SellJunk() end)
@@ -2085,6 +2128,10 @@ function View:SetSource(source)
 	-- zuletzt gewählte Bankseite merken (auch über /reload und Logout)
 	if self.kind == "bank" and (source == "bank" or source == "warband") then ns.s.bankSource = source end
 	self.tabFilter = nil
+	if self.kind == "bank" and source ~= "warband" then
+		StaticPopup_Hide("BANK_MONEY_DEPOSIT")
+		StaticPopup_Hide("BANK_MONEY_WITHDRAW")
+	end
 	self:SyncBankPanel()
 	self:RequestUpdate(true)
 	if self.kind == "bank" and ns.bags then ns.bags:RequestUpdate(true) end   -- Abdunkeln der Taschen-Items je Bankseite
@@ -2180,6 +2227,7 @@ ns.On("GET_ITEM_INFO_RECEIVED", function()
 	end)
 end)
 ns.On("PLAYER_MONEY", function() ns.UpdateFooter() end)
+ns.On("ACCOUNT_MONEY", function() if ns.bank then ns.bank:RequestUpdate() end end)
 ns.On("PLAYER_REGEN_ENABLED", function() ns.OnCombatEnd() end)
 ns.On("DATA_CHANGED", function()
 	for _, v in ipairs(ns.views) do
