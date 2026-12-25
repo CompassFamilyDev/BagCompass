@@ -1,3 +1,3 @@
-# BagCompass 1.9
+# BagCompass 1.10
 
-- Updated license / Lizenz aktualisiert
+- Deposit and withdraw gold at the warband bank / Gold in der Kriegsmeutenbank einzahlen und abheben
