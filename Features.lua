@@ -658,11 +658,48 @@ local function VanishFrame(frame)
 	frame:EnableMouse(false)
 end
 
+-- Zweite Absicherung: Fern der Bank fragt Blizzards Rechtsklick-Code den Banktyp nur ab, solange
+-- das BankPanel als "gezeigt" gilt - und das bleibt es nach dem Schließen. Also ausblenden, sobald
+-- die Bank zu ist (einen Frame später, dann laufen dabei keine Blizzard-Skripte mehr). Beim nächsten
+-- Bankbesuch blendet Blizzard es selbst wieder ein (BankFrame:SetTab).
+local function ParkBankPanel()
+	C_Timer.After(0, function()
+		local panel = BankFrame and BankFrame.BankPanel
+		if not panel or BankFrame:IsShown() then return end
+		if InCombatLockdown() and panel:IsProtected() then return end   -- wird nach dem Kampf nachgeholt
+		panel:Hide()
+	end)
+end
+ns.On("PLAYER_REGEN_ENABLED", function() if bankVanished then ParkBankPanel() end end)
+
 local function HideBlizzardBank()
 	if not BankFrame or bankVanished then return end
 	bankVanished = true
 	BankFrame:HookScript("OnShow", VanishFrame)
+	BankFrame:HookScript("OnHide", ParkBankPanel)
 	if BankFrame:IsShown() then VanishFrame(BankFrame) end
+end
+
+-- Blizzards (unsichtbare) Taschen schließen. NICHT über CloseAllBags(): Aus Addon-Code verseucht das
+-- eine interne Variable, die Blizzard beim nächsten Bankbesuch liest, bevor der Banktyp gesetzt wird.
+-- Danach ist jeder Rechtsklick auf benutzbare Items geblockt (UseContainerItem). Ein bloßes Hide()
+-- löst hier keine Blizzard-Skripte aus, weil die Fenster in einem ausgeblendeten Rahmen hängen.
+function ns.HideBlizzardBags()
+	if ContainerFrameCombinedBags then ContainerFrameCombinedBags:Hide() end
+	for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+		local cf = _G["ContainerFrame" .. i]
+		if cf then cf:Hide() end
+	end
+end
+
+-- eigene Abfrage statt IsAnyBagOpen(): die legt bei Bedarf eine interne Blizzard-Liste an
+local function BlizzardBagShown()
+	if ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() then return true end
+	for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+		local cf = _G["ContainerFrame" .. i]
+		if cf and cf:IsShown() then return true end
+	end
+	return false
 end
 
 function ns.HookBlizzard()
@@ -675,7 +712,7 @@ function ns.HookBlizzard()
 	local function Sync()
 		if ns.syncing then return end
 		ns.syncing = true
-		if IsAnyBagOpen() then ns.bags:Show() else ns.bags:Hide() end
+		if BlizzardBagShown() then ns.bags:Show() else ns.bags:Hide() end
 		ns.syncing = false
 	end
 	for _, fn in ipairs({

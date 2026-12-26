@@ -492,7 +492,8 @@ end
 -- Buttons beschaffen
 ---------------------------------------------------------------------------
 -- Rechtsklick-Einlagern an der Bank.
--- WICHTIG: Blizzards BankPanel wird NICHT angefasst. Blizzards Rechtsklick-Code liest
+-- WICHTIG: Am BankPanel wird kein Wert gesetzt (es wird nur nach der Bank ausgeblendet,
+-- siehe ParkBankPanel in Features.lua). Blizzards Rechtsklick-Code liest
 -- dessen Banktyp bei jedem Rechtsklick (auch fern der Bank); ein von uns gesetzter Wert
 -- verseucht das ("taint") und blockiert dann jede geschützte Item-Benutzung.
 -- Stattdessen übernehmen wir an der Bank den Rechtsklick der Taschen-Items selbst.
@@ -1878,11 +1879,7 @@ function View:Build()
 			-- "Neu" startet bei den nächsten neuen Items wieder aufgeklappt
 			ns.db.collapsed.NEW = nil
 			-- Blizzard-Status mitziehen, damit B nicht doppelt gedrückt werden muss
-			if not ns.syncing and IsAnyBagOpen and IsAnyBagOpen() then
-				ns.syncing = true
-				CloseAllBags()
-				ns.syncing = false
-			end
+			if not ns.syncing then ns.HideBlizzardBags() end
 		elseif self.kind == "guild" then
 			if ns.guildBankOpen and ns.s.replaceGuild and not ns.guildClosing then
 				if C_PlayerInteractionManager and Enum.PlayerInteractionType then
