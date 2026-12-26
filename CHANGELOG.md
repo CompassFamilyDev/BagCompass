@@ -1,5 +1,9 @@
 # BagCompass
 
+## 1.11 (2026-12-26)
+
+- Fixed: right-clicking usable items could be blocked after visiting the bank (UseContainerItem) / Behoben: Rechtsklick auf benutzbare Gegenstände konnte nach einem Bankbesuch blockiert werden (UseContainerItem)
+
 ## 1.10 (2026-12-25)
 
 - Deposit and withdraw gold at the warband bank / Gold in der Kriegsmeutenbank einzahlen und abheben
