@@ -63,6 +63,20 @@ local function Checkbox(page, key, text, tip)
 	return cb
 end
 
+-- ein Font-Objekt je Schriftdatei für die Vorschau im Schriftart-Menü
+local previewFonts, previewCount = {}, 0
+local function PreviewFont(path)
+	local font = previewFonts[path]
+	if not font then
+		previewCount = previewCount + 1
+		font = CreateFont("BagCompassPreviewFont" .. previewCount)
+		font:SetFontObject(GameFontHighlight)
+		pcall(font.SetFont, font, path, 13, "")   -- Datei fehlt: es bleibt die Standardschrift
+		previewFonts[path] = font
+	end
+	return font
+end
+
 local function Dropdown(page, key, text, choices, tip)
 	local y = page.y
 	Label(page, text, 0, y - 6):SetWidth(LABEL_W)
@@ -79,8 +93,9 @@ local function Dropdown(page, key, text, choices, tip)
 					function() Apply(key, c[1]) end)
 				if c[3] and el and el.AddInitializer then
 					el:AddInitializer(function(btn)
-						local fs = btn.fontString or btn.Text
-						if fs then pcall(fs.SetFont, fs, c[3], 13, "") end
+						-- Blizzard-Menüs verbieten SetFont -> eigenes Font-Objekt zuweisen
+						local fs, font = btn.fontString or btn.Text, PreviewFont(c[3])
+						if fs and font then fs:SetFontObject(font) end
 					end)
 				end
 			end
@@ -119,6 +134,31 @@ local function Dropdown(page, key, text, choices, tip)
 	end
 	page.y = y - ROW - 2
 	return dd
+end
+
+-- Mehrfachauswahl: worauf verkauft ein Rechtsklick beim Händler?
+local function SellDropdown(page)
+	local y = page.y
+	Label(page, L.OPT_QUICKSELL, 0, y - 6):SetWidth(LABEL_W)
+	local dd = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+	dd:SetWidth(CTRL_W)
+	dd:SetPoint("TOPLEFT", CTRL_X, y)
+	dd:SetDefaultText(L.QS_NONE)
+	dd:SetupMenu(function(_, root)
+		for _, c in ipairs({ { "sellByExpac", L.QS_EXPAC }, { "sellByCategory", L.QS_CATEGORY }, { "sellBySection", L.QS_SECTION } }) do
+			root:CreateCheckbox(c[2],
+				function() return ns.s[c[1]] == true end,
+				function() Apply(c[1], not ns.s[c[1]]) end)
+		end
+	end)
+	dd:HookScript("OnEnter", function(btn)
+		GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L.OPT_QUICKSELL_TIP, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	dd:HookScript("OnLeave", GameTooltip_Hide)
+	page.refresh[#page.refresh + 1] = function() dd:GenerateMenu() end
+	page.y = y - ROW - 2
 end
 
 local function Slider(page, key, text, lo, hi, step, fmt)
@@ -701,6 +741,7 @@ local function CreateWindow()
 	Checkbox(p, "replaceBank", L.OPT_REPLACEBANK, L.OPT_REPLACEBANK_TIP)
 	Checkbox(p, "combatFreeze", L.OPT_COMBAT)
 	Checkbox(p, "sellJunk", L.OPT_SELL)
+	SellDropdown(p)
 	Checkbox(p, "autoRepair", L.OPT_REPAIR)
 	Checkbox(p, "guildRepair", L.OPT_GREPAIR)
 	Checkbox(p, "tooltipCounts", L.OPT_TOOLTIP)

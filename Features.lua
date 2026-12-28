@@ -59,6 +59,16 @@ function ns.LabelAction(view)
 	return nil
 end
 
+-- Rechtsklick auf Kategorie / Oberkategorie beim Händler verkauft (falls in den Optionen an)
+function ns.HeaderSells(view, option)
+	return view ~= nil and view.kind == "bags" and view.live and ns.merchantOpen and ns.s[option] == true
+end
+
+-- entries: alles, was unter der Überschrift liegt. 6 Stück, mit all = alles
+function ns.SellEntries(view, entries, all)
+	if ns.LabelAction(view) == "sell" then ns.RunLabelAction("sell", entries, all) end
+end
+
 local function LiveInfo(e)
 	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
 	if not info or info.itemID ~= e.itemID or info.isLocked then return nil end

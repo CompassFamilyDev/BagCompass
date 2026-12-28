@@ -358,9 +358,27 @@ local function CursorItemID()
 	if kind == "item" then return id end
 end
 
+-- alle Einträge eines Blocks (über alle Erweiterungs-Gruppen)
+local function SectionEntries(sec, out)
+	for _, g in ipairs(sec.groups) do
+		for _, e in ipairs(g.entries) do out[#out + 1] = e end
+	end
+	return out
+end
+
+-- Maus reagiert nur auf der Schrift, nicht auf der ganzen Zeilenbreite
+local function FitHitToText(frame, textWidth)
+	frame:SetHitRectInsets(0, math.max(0, frame:GetWidth() - textWidth - 4), 0, 0)
+end
+
 local function OnHeaderClick(self, mouse)
 	if mouse == "RightButton" then
-		if self.menuKey then ns.OpenCategoryMenu(self, self.menuKey) end
+		-- beim Händler verkaufen (falls eingeschaltet), Strg+Rechtsklick öffnet das Menü
+		if self.menuKey and ns.HeaderSells(self.BCView, "sellByCategory") and not IsControlKeyDown() then
+			ns.SellEntries(self.BCView, SectionEntries(self.BCSec, {}), IsShiftKeyDown())
+		elseif self.menuKey then
+			ns.OpenCategoryMenu(self, self.menuKey)
+		end
 		return
 	end
 	local id = CursorItemID()
@@ -385,7 +403,11 @@ local function OnHeaderEnter(self)
 		GameTooltip:SetText(L.TT_ASSIGN:format(ns.CategoryName(self.menuKey)), 0.4, 1, 0.4)
 	else
 		GameTooltip:SetText(ns.CategoryName(self.menuKey))
-		GameTooltip:AddLine(L.HINT_HEADER, 0.8, 0.8, 0.8, true)
+		if ns.HeaderSells(self.BCView, "sellByCategory") then
+			GameTooltip:AddLine(L.HINT_SELL_HEADER, 1, 0.82, 0.2, true)
+		else
+			GameTooltip:AddLine(L.HINT_HEADER, 0.8, 0.8, 0.8, true)
+		end
 		GameTooltip:AddLine(L.HINT_ASSIGN, 0.8, 0.8, 0.8, true)
 		local c = ns.db.custom[self.menuKey]
 		if c and c.query ~= "" then GameTooltip:AddLine(L.TT_QUERY:format(c.query), 0.4, 0.76, 1, true) end
@@ -609,15 +631,30 @@ function View:GetSectionHeader(i)
 	ns.SkinCall("Font", h.text)
 	h:SetScript("OnClick", function(btn, mouse)
 		if mouse == "RightButton" then
-			ns.OpenSectionMenu(btn, btn.secKey)
+			if ns.HeaderSells(btn.BCView, "sellBySection") and not IsControlKeyDown() then
+				ns.SellEntries(btn.BCView, btn.BCEntries, IsShiftKeyDown())
+			else
+				ns.OpenSectionMenu(btn, btn.secKey)
+			end
 		else
 			local c = ns.db.collapsed
 			c[btn.secKey] = (not c[btn.secKey]) or nil
 			ns.RequestUpdate(true)
 		end
 	end)
-	h:SetScript("OnEnter", function(btn) btn.text:SetTextColor(1, 1, 1); btn.arrow:SetVertexColor(1, 1, 1) end)
-	h:SetScript("OnLeave", function(btn) btn.text:SetTextColor(col[1], col[2], col[3]); btn.arrow:SetVertexColor(col[1], col[2], col[3]) end)
+	h:SetScript("OnEnter", function(btn)
+		btn.text:SetTextColor(1, 1, 1); btn.arrow:SetVertexColor(1, 1, 1)
+		if ns.HeaderSells(btn.BCView, "sellBySection") then
+			GameTooltip:SetOwner(btn, "ANCHOR_TOPLEFT")
+			GameTooltip:SetText(ns.CategoryName(btn.secKey))
+			GameTooltip:AddLine(L.HINT_SELL_HEADER, 1, 0.82, 0.2, true)
+			GameTooltip:Show()
+		end
+	end)
+	h:SetScript("OnLeave", function(btn)
+		btn.text:SetTextColor(col[1], col[2], col[3]); btn.arrow:SetVertexColor(col[1], col[2], col[3])
+		GameTooltip_Hide()
+	end)
 	self.secHeaders[i] = h
 	return h
 end
@@ -640,6 +677,7 @@ function View:GetExpLabel(i)
 	e:SetScript("OnMouseUp", function(lab, mouse)
 		if mouse == "RightButton" and lab:IsMouseOver() and lab.BCGroup then
 			local action = ns.LabelAction(lab.BCView)
+			if action == "sell" and not ns.s.sellByExpac then return end
 			if action then ns.RunLabelAction(action, lab.BCGroup.entries, IsShiftKeyDown()) end
 		end
 	end)
@@ -648,6 +686,7 @@ function View:GetExpLabel(i)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(ns.ExpacName(self.expac >= 0 and self.expac or nil))
 		local action = ns.LabelAction(self.BCView)
+		if action == "sell" and not ns.s.sellByExpac then action = nil end
 		if action then GameTooltip:AddLine(L["HINT_LABEL_" .. action], 1, 0.82, 0.2, true) end
 		GameTooltip:Show()
 	end)
@@ -845,11 +884,15 @@ function View:BuildSections()
 	local curSection
 	for _, e in ipairs(ns.LayoutOrder()) do
 		if e.isSection then
-			curSection = { kind = "section", key = e.key, name = ns.CategoryName(e.key), count = 0 }
+			curSection = { kind = "section", key = e.key, name = ns.CategoryName(e.key), count = 0, entries = {} }
 			sections[#sections + 1] = curSection
 		else
 			if not e.parent then curSection = nil end
+			local first = #sections + 1
 			local n = EmitCategory(e.key, e.parent)
+			if curSection and e.parent == curSection.key then
+				for j = first, #sections do SectionEntries(sections[j], curSection.entries) end
+			end
 			if curSection and e.parent == curSection.key then
 				curSection.count = curSection.count + n
 			end
@@ -1054,6 +1097,7 @@ function View:Layout()
 			si = si + 1
 			local h = self:GetSectionHeader(si)
 			h.secKey = sec.key
+			h.BCView, h.BCEntries = self, sec.entries
 			h:ClearAllPoints()
 			h:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -y)
 			h:SetWidth(maxW)
@@ -1082,6 +1126,7 @@ function View:Layout()
 			local h = self:GetHeader(hi)
 			h.catKey = isCat and sec.key or nil
 			h.menuKey = isCat and sec.key ~= "FREE" and sec.menuKey or nil
+			h.BCView, h.BCSec = self, sec
 			h:ClearAllPoints()
 			h:SetPoint("TOPLEFT", self.content, "TOPLEFT", x, -y)
 			h:SetWidth(secW)
@@ -1092,6 +1137,7 @@ function View:Layout()
 			local col = (sec.menuKey and ns.db.custom[sec.menuKey]) and skin.customColor or skin.headerColor
 			h.r, h.g, h.b = col[1], col[2], col[3]
 			h.text:SetTextColor(h.r, h.g, h.b)
+			FitHitToText(h, h.text:GetStringWidth())
 			h:Show()
 
 			if not isCollapsed then
@@ -1108,6 +1154,7 @@ function View:Layout()
 						lab.text:SetText(g.label)
 						lab.text:SetTextColor(g.r, g.g, g.b)
 						lab.line:SetColorTexture(g.r, g.g, g.b, 0.5)
+						FitHitToText(lab, lab.text:GetStringWidth())
 						lab:Show()
 						gy = gy + EXP_H
 					end
@@ -1148,7 +1195,11 @@ function View:Layout()
 		self:UpdateChrome()   -- erst Beschriftungen setzen, dann messen
 		minWidth = max(minWidth, self:FooterWidth())
 	end
-	for i2 = 1, si do self.secHeaders[i2]:SetWidth(max(usedW, minWidth - skin.pad * 2)) end
+	for i2 = 1, si do
+		local sh = self.secHeaders[i2]
+		sh:SetWidth(max(usedW, minWidth - skin.pad * 2))
+		FitHitToText(sh, 14 + sh.text:GetStringWidth())
+	end
 	local width = max(usedW + skin.pad * 2, minWidth)
 	self.content:SetSize(width - skin.pad * 2, contentH)
 	frame:SetSize(width, contentH + barH + skin.top + skin.bottom + 4)
