@@ -1,5 +1,9 @@
 # BagCompass
 
+## 1.12 (2026-12-28)
+
+- Fixed font menu error and header click area, quick sell by right-click on expansion, category or main category / Fehler im Schriftart-Menü und Klickfläche der Überschriften behoben, Schnellverkauf per Rechtsklick auf Erweiterung, Kategorie oder Oberkategorie
+
 ## 1.11 (2026-12-26)
 
 - Fixed: right-clicking usable items could be blocked after visiting the bank (UseContainerItem) / Behoben: Rechtsklick auf benutzbare Gegenstände konnte nach einem Bankbesuch blockiert werden (UseContainerItem)

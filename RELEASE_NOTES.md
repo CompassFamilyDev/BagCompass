@@ -1,3 +1,3 @@
-# BagCompass 1.11
+# BagCompass 1.12
 
-- Fixed: right-clicking usable items could be blocked after visiting the bank (UseContainerItem) / Behoben: Rechtsklick auf benutzbare Gegenstände konnte nach einem Bankbesuch blockiert werden (UseContainerItem)
+- Fixed font menu error and header click area, quick sell by right-click on expansion, category or main category / Fehler im Schriftart-Menü und Klickfläche der Überschriften behoben, Schnellverkauf per Rechtsklick auf Erweiterung, Kategorie oder Oberkategorie
