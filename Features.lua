@@ -558,7 +558,7 @@ function ns.OpenCategoryMenu(owner, key)
 		root:CreateTitle(ns.CategoryName(key))
 		root:CreateButton(L.CM_UP, function() ns.MoveCategory(key, -1) end)
 		root:CreateButton(L.CM_DOWN, function() ns.MoveCategory(key, 1) end)
-		if ns.CanHide(key) or key == "NEW" or key == "FAV" then
+		if ns.CanHide(key) or key == "FAV" then
 			root:CreateButton(L.CM_HIDE, function() ns.SetHidden(key, true) end)
 		end
 		local n = ns.AssignedCount(key)
@@ -601,7 +601,7 @@ local function BuildCategoryList(menu)
 		local key = e.key
 		if e.isSection then
 			menu:CreateTitle(ns.CategoryName(key))
-		elseif ns.CanHide(key) or key == "NEW" or key == "FAV" then
+		elseif ns.CanHide(key) or key == "FAV" then
 			local label = ns.CategoryName(key)
 			if e.parent then label = "   " .. label end
 			if ns.db.custom[key] then label = "|cff8cff8c" .. label .. "|r" end

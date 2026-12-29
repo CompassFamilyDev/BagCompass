@@ -426,8 +426,8 @@ local function BuildCategoryPage(page)
 		local i = 0
 		for _, e in ipairs(ns.LayoutOrder()) do
 			local key = e.key
-			local canToggle = ns.CanHide(key) or key == "NEW" or key == "FAV"
-			if e.isSection or canToggle or key == "MISC" then
+			local canToggle = ns.CanHide(key) or key == "FAV"
+			if e.isSection or canToggle or key == "MISC" or key == "NEW" then
 				i = i + 1
 				local r = Row(i)
 				r.key = key

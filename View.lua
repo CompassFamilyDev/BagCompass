@@ -389,6 +389,12 @@ local function OnHeaderClick(self, mouse)
 		end
 		return
 	end
+	-- "Neu" wird nicht zugeklappt: Linksklick sortiert alles in die Kategorien ein
+	if self.menuKey == "NEW" then
+		if C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
+		ns.RequestUpdate(true)
+		return
+	end
 	if not self.catKey then return end
 	local c = ns.db.collapsed
 	c[self.catKey] = (not c[self.catKey]) or nil
@@ -403,12 +409,14 @@ local function OnHeaderEnter(self)
 		GameTooltip:SetText(L.TT_ASSIGN:format(ns.CategoryName(self.menuKey)), 0.4, 1, 0.4)
 	else
 		GameTooltip:SetText(ns.CategoryName(self.menuKey))
+		local isNew = self.menuKey == "NEW"
+		if isNew then GameTooltip:AddLine(L.HINT_NEW, 0.8, 0.8, 0.8, true) end
 		if ns.HeaderSells(self.BCView, "sellByCategory") then
 			GameTooltip:AddLine(L.HINT_SELL_HEADER, 1, 0.82, 0.2, true)
-		else
+		elseif not isNew then
 			GameTooltip:AddLine(L.HINT_HEADER, 0.8, 0.8, 0.8, true)
 		end
-		GameTooltip:AddLine(L.HINT_ASSIGN, 0.8, 0.8, 0.8, true)
+		if not isNew then GameTooltip:AddLine(L.HINT_ASSIGN, 0.8, 0.8, 0.8, true) end
 		local c = ns.db.custom[self.menuKey]
 		if c and c.query ~= "" then GameTooltip:AddLine(L.TT_QUERY:format(c.query), 0.4, 0.76, 1, true) end
 	end

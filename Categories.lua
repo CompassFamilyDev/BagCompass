@@ -254,6 +254,7 @@ function ns.CategoryName(key)
 end
 
 function ns.CanHide(key)
+	if key == "NEW" then return false end   -- "Neu" lässt sich nicht ausblenden
 	return (CATS[key] and not CATS[key].fixed) or ns.db.custom[key] ~= nil
 end
 
@@ -306,9 +307,9 @@ function ns.InitCategories()
 	db.order = db.order or {}
 
 	-- Übernahme der alten Schalter aus 1.1.x
-	if s.showNew == false then db.hidden.NEW = true end
 	if s.showSets == false then db.hidden.SETS = true end
 	s.showNew, s.showSets = nil, nil
+	db.hidden.NEW = nil   -- früher ausgeblendetes "Neu" wieder anzeigen
 
 	ReconcileOrder()
 	for key in pairs(db.custom) do CompileCustom(key) end
@@ -432,7 +433,7 @@ function ns.MoveCategory(key, dir)
 end
 
 function ns.SetHidden(key, hide)
-	if not ns.CanHide(key) and key ~= "NEW" and key ~= "FAV" then return end
+	if not ns.CanHide(key) and key ~= "FAV" then return end
 	ns.db.hidden[key] = hide and true or nil
 	ns.RequestUpdate(true)
 end
