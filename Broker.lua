@@ -15,6 +15,29 @@ end
 
 local gold, bags
 
+-- WoW-Marke: der Server liefert immer den Preis der eigenen Region
+local REGIONS = { "US", "KR", "EU", "TW", "CN" }
+local TOKEN_REFRESH = 300   -- Sekunden
+
+local function TokenPrice()
+	local price = C_WowTokenPublic and C_WowTokenPublic.GetCurrentMarketPrice()
+	if price and price > 0 then return price end
+end
+
+local function TokenLabel()
+	local region = GetCurrentRegion and REGIONS[GetCurrentRegion()]
+	return region and (L.LDB_TOKEN .. " (" .. region .. ")") or L.LDB_TOKEN
+end
+
+local function RequestTokenPrice()
+	if C_WowTokenPublic and C_WowTokenPublic.UpdateMarketPrice then C_WowTokenPublic.UpdateMarketPrice() end
+end
+
+local function AddTokenLine(tt)
+	local price = TokenPrice()
+	tt:AddDoubleLine(TokenLabel(), price and GetMoneyString(price, true) or "…", 0.31, 0.76, 0.97, 1, 1, 1)
+end
+
 -- Sitzung: Einnahmen / Ausgaben seit dem Login
 local session = { earned = 0, spent = 0 }
 local lastMoney
@@ -64,6 +87,8 @@ local function GoldTooltip(tt)
 
 	tt:AddLine(" ")
 	tt:AddDoubleLine(L.TT_TOTAL, GetMoneyString(ns.TotalGold(), true), 1, 0.82, 0, 1, 0.82, 0)
+	tt:AddLine(" ")
+	AddTokenLine(tt)
 	tt:AddLine(" ")
 	tt:AddLine(L.LDB_HINT, 0.6, 0.6, 0.6)
 end
@@ -146,6 +171,11 @@ local function Queue()
 	pending = true
 	C_Timer.After(0.5, function() pending = false; Update() end)
 end
+-- Preis beim Login und danach regelmäßig anfragen; der Tooltip liest ihn beim Öffnen
+ns.On("PLAYER_LOGIN", function()
+	RequestTokenPrice()
+	C_Timer.NewTicker(TOKEN_REFRESH, RequestTokenPrice)
+end)
 ns.On("DATA_CHANGED", Queue)
 ns.On("PLAYER_MONEY", Queue)
 ns.On("BAG_UPDATE_DELAYED", Queue)

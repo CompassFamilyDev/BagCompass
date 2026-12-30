@@ -57,6 +57,7 @@ end
 local function Fill(it)
 	local idOrLink = it.link or it.itemID
 	local itemType, itemSubType, equipLoc, classID, subClassID
+	local _
 	if it.itemID then
 		_, itemType, itemSubType, equipLoc, _, classID, subClassID = C_Item.GetItemInfoInstant(idOrLink)
 	end
